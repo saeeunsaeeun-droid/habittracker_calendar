@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Habit Calendar</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+body {
+  background: transparent;
+  padding: 12px;
+}
+
+.calendar {
+  width: 380px;
+  background: #fffdf8;
+  border: 1px solid #e8e2d8;
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.04);
+}
+
+.nav {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.nav button {
+  border: none;
+  background: #f5f1e8;
+  padding: 6px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.month {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.weekdays, .days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.weekdays div {
+  text-align: center;
+  font-size: 11px;
+  color: #888;
+}
+
+.day {
+  height: 44px;
+  background: #faf8f3;
+  border-radius: 10px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  position: relative;
+}
+
+.today {
+  border: 1px solid #c9b79c;
+  font-weight: bold;
+}
+
+.dots {
+  display: flex;
+  gap: 3px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.palette {
+  position: absolute;
+  top: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  z-index: 10;
+}
+
+.color {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="calendar">
+  <div class="nav">
+    <button id="prev">◀</button>
+    <button id="next">▶</button>
+  </div>
+
+  <div class="month" id="month"></div>
+
+  <div class="weekdays">
+    <div>Sun</div><div>Mon</div><div>Tue</div>
+    <div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+  </div>
+
+  <div class="days" id="days"></div>
+</div>
+
+<script>
+const daysEl = document.getElementById("days");
+const monthEl = document.getElementById("month");
+const prev = document.getElementById("prev");
+const next = document.getElementById("next");
+
+const COLORS = [
+  "#DC143C", "#F75270", "#F7CAC9", "#DD7BDF",
+  "#FF653F", "#FFA02E", "#FFC81E", "#FFD6A6",
+  "#4300FF", "#0065F8", "#00CAFF", "#00FFDE",
+  "#1F6F5F", "#2FA084", "#6FCF97", "#9AD872",
+  "#091413", "#854836", "#758A93", "#BFC9D1"
+];
+
+let data = JSON.parse(localStorage.getItem("habit") || "{}");
+
+// ✅ 핵심: 항상 "오늘이 있는 달"로 시작
+let viewDate = new Date();
+viewDate.setDate(1);
+
+function getToday() {
+  return new Date();
+}
+
+function key(y, m, d) {
+  return `${y}-${m}-${d}`;
+}
+
+function render() {
+  const today = getToday();
+
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+
+  daysEl.innerHTML = "";
+  monthEl.textContent = `${year}년 ${month + 1}월`;
+
+  let first = new Date(year, month, 1).getDay();
+  let last = new Date(year, month + 1, 0).getDate();
+
+  for (let i = 0; i < first; i++) {
+    daysEl.appendChild(document.createElement("div"));
+  }
+
+  for (let d = 1; d <= last; d++) {
+    let cell = document.createElement("div");
+    cell.className = "day";
+
+    // ✅ 오늘 날짜 정확히 강조
+    if (
+      d === today.getDate() &&
+      month === today.getMonth() &&
+      year === today.getFullYear()
+    ) {
+      cell.classList.add("today");
+    }
+
+    let k = key(year, month, d);
+    let arr = data[k] || [];
+
+    let dots = document.createElement("div");
+    dots.className = "dots";
+
+    arr.forEach(color => {
+      let dot = document.createElement("div");
+      dot.className = "dot";
+      dot.style.background = color;
+
+      dot.onclick = (e) => {
+        e.stopPropagation();
+        data[k] = data[k].filter(c => c !== color);
+        if (data[k].length === 0) delete data[k];
+        localStorage.setItem("habit", JSON.stringify(data));
+        render();
+      };
+
+      dots.appendChild(dot);
+    });
+
+    cell.innerHTML = `<div>${d}</div>`;
+    cell.appendChild(dots);
+
+    cell.onclick = () => {
+      document.querySelectorAll(".palette").forEach(p => p.remove());
+
+      let palette = document.createElement("div");
+      palette.className = "palette";
+
+      COLORS.forEach(color => {
+        let c = document.createElement("div");
+        c.className = "color";
+        c.style.background = color;
+
+        c.onclick = (e) => {
+          e.stopPropagation();
+
+          if (!data[k]) data[k] = [];
+          data[k].push(color);
+
+          localStorage.setItem("habit", JSON.stringify(data));
+          render();
+        };
+
+        palette.appendChild(c);
+      });
+
+      cell.appendChild(palette);
+    };
+
+    daysEl.appendChild(cell);
+  }
+}
+
+prev.onclick = () => {
+  viewDate.setMonth(viewDate.getMonth() - 1);
+  render();
+};
+
+next.onclick = () => {
+  viewDate.setMonth(viewDate.getMonth() + 1);
+  render();
+};
+
+// ⏱ 자동 갱신 (날짜 바뀌는 것 대응)
+setInterval(render, 60000);
+window.addEventListener("focus", render);
+
+render();
+</script>
+
+</body>
+</html>
